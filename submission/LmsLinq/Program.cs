@@ -8,7 +8,7 @@ var db = LmsDb.CreateSeeded(seed: 42);
 
 //Q1
 
-
+/*
 Console.WriteLine("\n========================================");
 Console.WriteLine("                 Q01");
 Console.WriteLine("========================================\n");
@@ -222,4 +222,170 @@ foreach (var meeting in meetings)
     Console.WriteLine(
         $"{meeting.DayCode} {meeting.StartTime:HH:mm}-{meeting.EndTime:HH:mm} " +
         $"{meeting.CourseCode} {meeting.CourseTitle} @ {meeting.Room}");
+}
+
+
+*/
+
+
+//Q06
+
+Console.WriteLine("\n========================================");
+Console.WriteLine("                 Q06");
+Console.WriteLine("========================================\n");
+
+
+
+var today = new DateTime(2026, 3, 15);
+
+var sections = db.InstructorList
+    .Where(instructor => instructor.EmployeeNumber == "EMP-2015-1000")
+    .SelectMany(instructor => instructor.SectionAssignments)
+    .Where(sectionInstructor =>
+        sectionInstructor.Section.Term.TermCode == "2026-SPRING")
+    .Select(sectionInstructor => new
+    {
+        sectionInstructor.Section.SectionCode,
+        sectionInstructor.Section.Capacity,
+
+        Enrolled = sectionInstructor.Section.Enrollments
+            .Count(enrollment => enrollment.EnrollmentStatusId == 1),
+
+        Waitlist = sectionInstructor.Section.Enrollments
+            .Count(enrollment => enrollment.EnrollmentStatusId == 4),
+
+        FillPercentage = sectionInstructor.Section.Capacity == 0
+        ? 0
+        : sectionInstructor.Section.Enrollments
+            .Count(enrollment => enrollment.EnrollmentStatusId == 1)
+            * 100 / sectionInstructor.Section.Capacity
+    })
+
+    .OrderByDescending(section => section.FillPercentage);
+
+foreach (var section in sections)
+{
+    Console.WriteLine(
+        $"{section.SectionCode}    " +
+        $"{section.Enrolled}/{section.Capacity} " +
+        $"({section.FillPercentage}%)    " +
+        $"waitlist {section.Waitlist}");
+}
+
+
+
+
+//Q07
+
+Console.WriteLine("\n========================================");
+Console.WriteLine("                 Q07");
+Console.WriteLine("========================================\n");
+
+
+
+var paymentmethods = db.PaymentMethodList
+          .Select(paymentmethod => new
+          {
+              paymentmethod.Name,
+
+              Total = paymentmethod.Payments.Sum(payment => (decimal?)payment.Amount) ?? 0,
+
+              largpayment = paymentmethod.Payments.Max(payment => (decimal?)payment.Amount) ?? 0,
+          })
+           .OrderByDescending(paymentMethod => paymentMethod.Total);
+
+foreach (var paymentMethod in paymentmethods)
+{
+    Console.WriteLine(
+        $"{paymentMethod.Name} " +
+        $"{paymentMethod.Total:N0} EGP " +
+        $"largest {paymentMethod.largpayment:N0}");
+}
+
+
+
+
+//Q08
+
+Console.WriteLine("\n========================================");
+Console.WriteLine("                 Q08");
+Console.WriteLine("========================================\n");
+
+
+
+var instructors = db.InstructorList
+    .Where(instructor => !instructor.SectionAssignments
+        .Any(sectionInstructor =>
+            sectionInstructor.Section.Term.TermCode == "2026-SPRING"))
+  .Select(instructor => new
+  {
+      DepartmentCode = instructor.Department.Code,
+      FullName = instructor.User.FirstName + " " + instructor.User.LastName,
+      instructor.AcademicTitle
+  });
+foreach (var instructor in instructors)
+    Console.WriteLine($"{instructor.DepartmentCode} {instructor.FullName} ({instructor.AcademicTitle})");
+
+
+
+
+//Q09
+
+Console.WriteLine("\n========================================");
+Console.WriteLine("                 Q09");
+Console.WriteLine("========================================\n");
+
+
+
+var searchTerm = "data";
+
+var matchingCourses = db.CourseList
+    .Where(course =>
+        course.Code.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+        course.Title.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+
+var matchingAcademicPrograms = db.ProgramList
+    .Where(program =>
+        program.Code.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+        program.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+
+var matchingDepartments = db.DepartmentList
+    .Where(department =>
+        department.Code.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+        department.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+
+var count = matchingCourses.Count()
+    + matchingAcademicPrograms.Count()
+    + matchingDepartments.Count();
+
+Console.WriteLine($"{count} results; Courses tab:");
+
+foreach (var course in matchingCourses)
+    Console.WriteLine($"{course.Code} {course.Title}");
+
+
+
+//Q010
+
+Console.WriteLine("\n========================================");
+Console.WriteLine("                 Q10");
+Console.WriteLine("========================================\n");
+
+
+var students = db.SectionList
+    .Where(section => section.Term.TermCode == "2026-SPRING"
+    && section.Capacity > section.Enrollments.Count(enrollment => enrollment.EnrollmentStatusId == 1))
+     .SelectMany(section => section.Enrollments)
+     .Where(enrollment => enrollment.EnrollmentStatusId == 4 && enrollment.WaitlistPosition == 1)
+     .Select(enrollment => new
+     {
+         enrollment.Section.SectionCode,
+         enrollment.Student.StudentNumber,
+         enrollment.WaitlistPosition
+     });
+
+foreach (var student in students)
+{
+    Console.WriteLine(
+        $"{student.SectionCode}: promote {student.StudentNumber} (waitlist #{student.WaitlistPosition})");
 }
